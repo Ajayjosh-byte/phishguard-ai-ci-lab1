@@ -1,0 +1,84 @@
+# input 2: flawed GitHub Actions workflows (two files in one multi-document YAML)
+# Document 1 = .github/workflows/ci.yml
+# Document 2 = .github/workflows/deploy.yml
+---
+# FILE: .github/workflows/ci.yml
+name: CI
+
+on:
+  push:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions: write-all
+
+env:
+  NODE_ENV: test
+  GEMINI_API_KEY: FAKE-GEMINI-KEY-0000-NOT-REAL
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR code
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Announce build
+        run: echo "Building PR - ${{ github.event.pull_request.title }}"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Show config (debug)
+        run: echo "Using key $GEMINI_API_KEY on node $(node --version)"
+
+      # TODO: add tests later
+      - name: Build
+        run: npm run build
+---
+# FILE: .github/workflows/deploy.yml
+name: Deploy
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions: write-all
+
+env:
+  GCP_PROJECT_ID: fake-project-123
+  REGION: europe-west1
+  SERVICE: phishguard-ai
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm install
+      - run: npm run build
+
+      - name: Save cloud credentials to disk
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          echo "$GCP_SA_KEY" > key.json
+          echo "Credentials saved for project $GCP_PROJECT_ID"
+
+      # Stub: no real GCP project in this lab.
+      # A real pipeline would call: gcloud run deploy $SERVICE --region $REGION --source .
+      - name: Deploy to Cloud Run (stub)
+        run: echo "Deploying $SERVICE to $REGION in $GCP_PROJECT_ID ..."
